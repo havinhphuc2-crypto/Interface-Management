@@ -121,7 +121,13 @@ function shimSrc(){
   'window.google={script:{run:mk()}};' +
   'window.ifmLogout=function(){if(!confirm("Đăng xuất khỏi thiết bị này?"))return;var t;try{t=localStorage.getItem(KT)}catch(e){}' +
   'fetch(API,{method:"POST",body:JSON.stringify({a:"logout",t:t}),headers:{"Content-Type":"text/plain;charset=utf-8"}}).catch(function(){}).then(function(){out("Đã đăng xuất.")})};' +
-  'document.addEventListener("DOMContentLoaded",function(){var u=document.getElementById("usr");if(u&&u.parentNode){var b=document.createElement("button");b.textContent="Đăng xuất";b.className="sm";b.style.marginLeft="8px";b.onclick=window.ifmLogout;u.parentNode.appendChild(b)}' +
+  'document.addEventListener("DOMContentLoaded",function(){' +
+  // Điện thoại: ẩn thanh tiêu đề (tên, email, Tải lại) và dòng "Đang hiện dữ liệu lưu lúc…"; Tải lại / Đăng xuất chuyển xuống cuối trang
+  'var st=document.createElement("style");st.textContent="@media(max-width:600px){header,#stale{display:none!important}}#ifmbar{text-align:center;font-size:13px;color:#6B7280;padding:4px 0 18px}#ifmbar a{color:#2F5597;margin:0 8px;cursor:pointer;text-decoration:underline}@media(min-width:601px){#ifmbar .mb{display:none}}";document.head.appendChild(st);' +
+  'var u=document.getElementById("usr");if(u&&u.parentNode){var b=document.createElement("button");b.textContent="Đăng xuất";b.className="sm";b.style.marginLeft="8px";b.onclick=window.ifmLogout;u.parentNode.appendChild(b)}' +
+  'var f=document.getElementById("foot");if(f&&f.parentNode){var d=document.createElement("div");d.id="ifmbar";var em="";try{em=localStorage.getItem(KT.replace("ifm_t_","ifm_e_"))||""}catch(e){}' +
+  'd.innerHTML="<span class=\\"mb\\"><span id=\\"ifmu\\"></span> · <a id=\\"ifmre\\">Tải lại</a></span><a id=\\"ifmlo\\">Đăng xuất</a>";f.parentNode.insertBefore(d,f.nextSibling);' +
+  'document.getElementById("ifmu").textContent=em;document.getElementById("ifmlo").onclick=window.ifmLogout;document.getElementById("ifmre").onclick=function(){if(typeof load==="function")load()}}' +
   'if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})});' +
   '})();<\/script>';
 }

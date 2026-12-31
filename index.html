@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1F3864">
+<meta name="robots" content="noindex, nofollow">
+<title>Quản lý Interface</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#F3F5F9;color:#1F2937}
+.top{background:#1F3864;color:#fff;padding:14px 18px;font-weight:700;font-size:17px}
+.wrap{max-width:420px;margin:48px auto;padding:0 16px}
+.card{background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.08);padding:22px}
+h1{font-size:19px;margin:0 0 6px;color:#1F3864}
+p{font-size:14px;line-height:1.5;color:#4B5563;margin:6px 0 14px}
+label{display:block;font-size:13px;font-weight:600;margin:12px 0 6px}
+input{width:100%;padding:11px 12px;border:1px solid #D1D5DB;border-radius:8px;font-size:16px}
+input:focus{outline:2px solid #2F5597;border-color:#2F5597}
+#code{letter-spacing:6px;font-size:22px;text-align:center}
+button{width:100%;margin-top:14px;padding:11px;border:0;border-radius:8px;background:#1F3864;color:#fff;font-size:15px;font-weight:600;cursor:pointer}
+button[disabled]{opacity:.6;cursor:default}
+.link{background:none;color:#2F5597;width:auto;padding:6px 0;margin-top:10px;font-weight:500}
+.msg{font-size:13px;margin-top:12px;min-height:18px}
+.msg.err{color:#C00000}.msg.ok{color:#2E7D32}
+.hide{display:none!important}
+.foot{font-size:12px;color:#6B7280;text-align:center;margin-top:16px}
+.spin{display:flex;align-items:center;justify-content:center;gap:10px;margin:90px auto;color:#4B5563;font-size:14px}
+.spin i{width:20px;height:20px;border:3px solid #CBD5E1;border-top-color:#1F3864;border-radius:50%;animation:r 1s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="top">Quản lý Interface</div>
+<div id="loading" class="spin hide"><i></i><span id="loadmsg">Đang tải…</span></div>
+<div id="login" class="wrap hide">
+ <div class="card">
+  <h1>Đăng nhập</h1>
+  <p>Nhập email đã được PM cấp quyền. Hệ thống gửi mã 6 số về email đó.</p>
+  <div id="s1">
+   <label for="email">Email</label>
+   <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="ten@congty.vn">
+   <button id="bsend">Gửi mã đăng nhập</button>
+  </div>
+  <div id="s2" class="hide">
+   <label for="code">Mã 6 số trong email</label>
+   <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••">
+   <button id="bverify">Đăng nhập</button>
+   <button id="bback" class="link">← Đổi email / gửi lại mã</button>
+  </div>
+  <div id="msg" class="msg"></div>
+ </div>
+ <div class="foot">Ban QLDA · dữ liệu nằm trong Google Sheets của dự án</div>
+</div>
+<script>
+(function(){
+'use strict';
+// ID deployment API (Apps Script, "Thực thi: Tôi", "Ai có quyền: Bất kỳ ai"). Dự án khác: mở trang với ?api=<ID deployment>
+var DEFAULT_API = '__API_ID__';
+var qs = new URLSearchParams(location.search), qa = qs.get('api');
+if (qa && /^[\w-]{20,}$/.test(qa)) { try { localStorage.setItem('ifm_api', qa); } catch (e) {} history.replaceState(null, '', location.pathname); }
+var API_ID = (function(){ try { return localStorage.getItem('ifm_api') || DEFAULT_API; } catch (e) { return DEFAULT_API; } })();
+var API = 'https://script.google.com/macros/s/' + API_ID + '/exec';
+var K_T = 'ifm_t_' + API_ID, K_E = 'ifm_e_' + API_ID, K_H = 'ifm_html_' + API_ID;
+function $(id){ return document.getElementById(id); }
+function ls(k, v){ try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
+function post(b){
+  return fetch(API, { method: 'POST', body: JSON.stringify(b), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow' })
+    .then(function(r){ if (!r.ok) throw new Error('Máy chủ trả lỗi ' + r.status); return r.json(); });
+}
+function msg(t, cls){ var m = $('msg'); m.textContent = t || ''; m.className = 'msg ' + (cls || ''); }
+function busy(btn, on, txt){ btn.disabled = on; if (txt) btn.textContent = txt; }
+
+function showLogin(note){
+  $('loading').className = 'spin hide'; $('login').className = 'wrap';
+  var e = ls(K_E); if (e) $('email').value = e;
+  if (note) msg(note, 'err');
+  setTimeout(function(){ ($('email').value ? $('bsend') : $('email')).focus(); }, 50);
+}
+function sendCode(){
+  var e = $('email').value.trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) { msg('Email chưa hợp lệ.', 'err'); return; }
+  var b = $('bsend'); busy(b, true, 'Đang gửi…'); msg('');
+  post({ a: 'sendCode', email: e }).then(function(r){
+    busy(b, false, 'Gửi mã đăng nhập');
+    if (!r.ok) { msg(r.msg || 'Không gửi được mã.', 'err'); return; }
+    ls(K_E, e); $('s1').className = 'hide'; $('s2').className = ''; $('code').value = ''; $('code').focus(); msg(r.msg, 'ok');
+  }).catch(function(x){ busy(b, false, 'Gửi mã đăng nhập'); msg('Không kết nối được máy chủ: ' + x.message, 'err'); });
+}
+function verify(){
+  if ($('bverify').disabled) return;
+  var e = ls(K_E) || $('email').value.trim().toLowerCase(), c = $('code').value.replace(/\D/g, '');
+  if (c.length !== 6) { msg('Mã gồm 6 chữ số.', 'err'); return; }
+  var b = $('bverify'); busy(b, true, 'Đang kiểm tra…'); msg('');
+  post({ a: 'verify', email: e, code: c }).then(function(r){
+    busy(b, false, 'Đăng nhập');
+    if (!r.ok || !r.t) { msg(r.msg || 'Mã không đúng.', 'err'); return; }
+    ls(K_T, r.t); ls(K_E, r.email); $('login').className = 'wrap hide'; startApp();
+  }).catch(function(x){ busy(b, false, 'Đăng nhập'); msg('Không kết nối được máy chủ: ' + x.message, 'err'); });
+}
+$('bsend').onclick = sendCode; $('bverify').onclick = verify;
+$('email').onkeydown = function(ev){ if (ev.key === 'Enter') sendCode(); };
+$('code').onkeydown = function(ev){ if (ev.key === 'Enter') verify(); };
+$('code').oninput = function(){ if (this.value.replace(/\D/g, '').length === 6) verify(); };
+$('bback').onclick = function(){ $('s2').className = 'hide'; $('s1').className = ''; msg(''); $('email').focus(); };
+
+// Shim: thay google.script.run (chỉ có trong Apps Script) bằng lời gọi API có token
+function shimSrc(){
+  return '<script>(function(){var API=' + JSON.stringify(API) + ',KT=' + JSON.stringify(K_T) + ',KH=' + JSON.stringify(K_H) + ',CK=' + JSON.stringify('itf_cache_v1_' + API_ID) + ';' +
+  'function out(m){try{localStorage.removeItem(KT);localStorage.removeItem(CK)}catch(e){}alert(m||"Phiên đăng nhập đã hết hạn.");location.replace(location.pathname)}' +
+  'function call(fn,args,ok,ko){var t;try{t=localStorage.getItem(KT)}catch(e){}if(!t){out("Vui lòng đăng nhập.");return}' +
+  'fetch(API,{method:"POST",body:JSON.stringify({a:fn,t:t,args:args}),headers:{"Content-Type":"text/plain;charset=utf-8"},redirect:"follow"})' +
+  '.then(function(r){if(!r.ok)throw new Error("Máy chủ trả lỗi "+r.status);return r.json()})' +
+  '.then(function(r){if(r.apiErr==="auth"){out(r.msg);return}if(r.apiErr){if(ko)ko(new Error(r.msg||"Lỗi máy chủ"));return}if(ok)ok(r.r)})' +
+  '.catch(function(e){if(ko)ko(e)})}' +
+  'function mk(ok,ko){return new Proxy({},{get:function(_,k){if(k==="withSuccessHandler")return function(h){return mk(h,ko)};if(k==="withFailureHandler")return function(h){return mk(ok,h)};if(k==="withUserObject")return function(){return mk(ok,ko)};' +
+  'return function(){call(k,Array.prototype.slice.call(arguments),ok,ko)}}})}' +
+  'window.google={script:{run:mk()}};' +
+  'window.ifmLogout=function(){if(!confirm("Đăng xuất khỏi thiết bị này?"))return;var t;try{t=localStorage.getItem(KT)}catch(e){}' +
+  'fetch(API,{method:"POST",body:JSON.stringify({a:"logout",t:t}),headers:{"Content-Type":"text/plain;charset=utf-8"}}).catch(function(){}).then(function(){out("Đã đăng xuất.")})};' +
+  'document.addEventListener("DOMContentLoaded",function(){var u=document.getElementById("usr");if(u&&u.parentNode){var b=document.createElement("button");b.textContent="Đăng xuất";b.className="sm";b.style.marginLeft="8px";b.onclick=window.ifmLogout;u.parentNode.appendChild(b)}' +
+  'if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})});' +
+  '})();<\/script>';
+}
+function render(html){
+  html = html.replace(/itf_cache_v1/g, 'itf_cache_v1_' + API_ID)
+    .replace('<head>', '<head>' + shimSrc() + '<title>Quản lý Interface</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1F3864"><link rel="apple-touch-icon" href="icons/icon-192.png">');
+  document.open(); document.write(html); document.close();
+}
+function startApp(){
+  $('loading').className = 'spin'; $('loadmsg').textContent = 'Đang tải giao diện…';
+  var cached = ls(K_H);
+  var fresh = post({ a: 'html' }).then(function(r){ if (r && r.ok && r.html) { if (r.html !== cached) ls(K_H, r.html); return r.html; } throw new Error((r && r.msg) || 'Không tải được giao diện'); });
+  if (cached) { render(cached); return; }      // dùng bản đã lưu cho nhanh; bản mới (nếu có) dùng ở lần mở sau
+  fresh.then(render).catch(function(x){ $('loading').className = 'spin hide'; showLogin('Không tải được giao diện: ' + x.message); });
+}
+if (DEFAULT_API.indexOf('__') === 0 && !ls('ifm_api')) { document.body.innerHTML = '<p style="padding:20px">Chưa cấu hình ID deployment API.</p>'; return; }
+if (ls(K_T)) startApp(); else showLogin();
+})();
+</script>
+</body>
+</html>

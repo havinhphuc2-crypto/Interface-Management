@@ -59,7 +59,7 @@ button[disabled]{opacity:.6;cursor:default}
 (function(){
 'use strict';
 // ID deployment API (Apps Script, "Thực thi: Tôi", "Ai có quyền: Bất kỳ ai"). Dự án khác: mở trang với ?api=<ID deployment>
-var DEFAULT_API = '__API_ID__';
+var DEFAULT_API = 'AKfycbxQGiGmOFis6BxbwYJ7nJ2nmhuXIL5mdkGb9Z01lAvxOQpAGx103MlBY9XTY8Pb2zCj';
 var qs = new URLSearchParams(location.search), qa = qs.get('api');
 if (qa && /^[\w-]{20,}$/.test(qa)) { try { localStorage.setItem('ifm_api', qa); } catch (e) {} history.replaceState(null, '', location.pathname); }
 var API_ID = (function(){ try { return localStorage.getItem('ifm_api') || DEFAULT_API; } catch (e) { return DEFAULT_API; } })();
